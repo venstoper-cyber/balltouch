@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>アクティブタッチ・フィットネスゲーム</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts (Inter & Zen Maru Gothic) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons for beautiful UI -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Tone.js for premium web audio effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Zen Maru Gothic', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        /* Glassmorphism utility */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        /* Custom neon glowing animations */
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.6; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.03); }
+        }
+        .neon-glow {
+            animation: pulse-glow 3s infinite ease-in-out;
+        }
+        /* Hide scrollbars completely */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden select-none">
+
+    <!-- Top Global Bar (Simulator Orientation Controls) -->
+    <div class="w-full max-w-4xl flex items-center justify-between mb-2 px-3 z-30">
+        <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs font-bold tracking-wider uppercase text-slate-400">Tablet Simulator Mode</span>
+        </div>
+        <button id="rotate-btn" onclick="toggleOrientation()" class="flex items-center gap-2 py-1.5 px-3 bg-slate-900 hover:bg-slate-800 active:scale-95 text-xs text-cyan-400 font-bold rounded-lg border border-cyan-500/30 transition-all shadow-[0_0_10px_rgba(6,182,212,0.15)]">
+            <i class="fa-solid fa-rotate"></i>
+            <span id="rotate-text">画面を回転 (縦向き)</span>
+        </button>
+    </div>
+
+    <!-- TABLET SIMULATOR CONTAINER -->
+    <!-- Default state: Horizontal (Landscape aspect-ratio like an iPad) -->
+    <div id="tablet-frame" class="relative w-full max-w-[960px] aspect-[4/3] rounded-[36px] bg-slate-900 border-[10px] sm:border-[14px] border-slate-850 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8),_0_0_40px_rgba(6,182,212,0.05)] overflow-hidden transition-all duration-500 flex flex-col">
+        
+        <!-- Tablet Top Bezel - Notch & Camera Accent -->
+        <div id="tablet-bezel" class="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-4 bg-slate-850 rounded-b-xl flex items-center justify-center z-50 pointer-events-none transition-all">
+            <div class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-800 flex items-center justify-center">
+                <div class="w-1 h-1 rounded-full bg-blue-900/80"></div>
+            </div>
+        </div>
+
+        <!-- SCREEN WRAPPER -->
+        <div class="relative flex-1 w-full h-full overflow-hidden bg-slate-950 flex flex-col">
+
+            <!-- ========================================== -->
+            <!-- 1. START / MAIN MENU SCREEN                -->
+            <!-- ========================================== -->
+            <div id="menu-screen" class="absolute inset-0 z-20 flex flex-col justify-between p-6 sm:p-8 overflow-y-auto bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
+                <!-- Header -->
+                <div class="text-center mt-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/50 border border-cyan-800/40 text-cyan-400 text-xs font-bold mb-3 tracking-widest uppercase shadow-[0_0_15px_rgba(6,182,212,0.1)]">
+                        <i class="fa-solid fa-heart-pulse"></i> 全身トレーニングゲーム
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white leading-tight">
+                        アクティブタッチ<br>
+                        <span class="bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-indigo-400 to-pink-500">フィットネス</span>
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-2 max-w-lg mx-auto leading-relaxed">
+                        大画面をフルに使って全身運動！次々と現れるネオンボールをタッチして、スピードと反射神経を鍛えましょう。
+                    </p>
+                </div>
+
+                <!-- Difficulty Selection Cards -->
+                <div class="my-auto py-4">
+                    <p class="text-center text-xs font-bold text-cyan-400 uppercase tracking-widest mb-4">難易度をタップしてスタート！</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 max-w-3xl mx-auto">
+                        <!-- Easy Mode -->
+                        <button onclick="selectDifficulty('easy')" id="btn-easy" class="group relative text-left p-4 rounded-2xl border-2 border-emerald-500/20 bg-slate-900/50 hover:bg-slate-900 hover:border-emerald-500 active:scale-98 transition-all flex flex-col justify-between overflow-hidden shadow-lg">
+                            <div class="absolute -right-6 -bottom-6 w-20 h-20 bg-emerald-500/5 rounded-full blur-xl group-hover:bg-emerald-500/10 transition-all"></div>
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 text-[10px] font-bold tracking-wider uppercase border border-emerald-850">簡単</span>
+                                    <i class="fa-solid fa-feather-pointed text-emerald-400"></i>
+                                </div>
+                                <h3 class="text-base font-black text-white">イージーモード</h3>
+                                <p class="text-[11px] text-slate-400 mt-1 leading-normal">
+                                    大きなボールがゆっくり出現。ボールは自動的に消えません。初めて遊ぶ方やお子様に最適。
+                                </p>
+                            </div>
+                        </button>
+
+                        <!-- Normal Mode -->
+                        <button onclick="selectDifficulty('normal')" id="btn-normal" class="group relative text-left p-4 rounded-2xl border-2 border-indigo-500/20 bg-slate-900/50 hover:bg-slate-900 hover:border-indigo-500 active:scale-98 transition-all flex flex-col justify-between overflow-hidden shadow-lg">
+                            <div class="absolute -right-6 -bottom-6 w-20 h-20 bg-indigo-500/5 rounded-full blur-xl group-hover:bg-indigo-500/10 transition-all"></div>
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-indigo-950 text-indigo-400 text-[10px] font-bold tracking-wider uppercase border border-indigo-850">普通</span>
+                                    <i class="fa-solid fa-person-running text-indigo-400"></i>
+                                </div>
+                                <h3 class="text-base font-black text-white">ノーマルモード</h3>
+                                <p class="text-[11px] text-slate-400 mt-1 leading-normal">
+                                    適度な速度の標準サイズボール。一定時間（約3秒）でスッと消えて別位置へ移動します。
+                                </p>
+                            </div>
+                        </button>
+
+                        <!-- Hard Mode -->
+                        <button onclick="selectDifficulty('hard')" id="btn-hard" class="group relative text-left p-4 rounded-2xl border-2 border-pink-500/20 bg-slate-900/50 hover:bg-slate-900 hover:border-pink-500 active:scale-98 transition-all flex flex-col justify-between overflow-hidden shadow-lg">
+                            <div class="absolute -right-6 -bottom-6 w-20 h-20 bg-pink-500/5 rounded-full blur-xl group-hover:bg-pink-500/10 transition-all"></div>
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-pink-950 text-pink-400 text-[10px] font-bold tracking-wider uppercase border border-pink-850">激しめ</span>
+                                    <i class="fa-solid fa-bolt text-pink-400 animate-bounce"></i>
+                                </div>
+                                <h3 class="text-base font-black text-white">ハードモード</h3>
+                                <p class="text-[11px] text-slate-400 mt-1 leading-normal">
+                                    小さなボールが超スピードで逃げ回る！約1秒で自動的にワープ。圧倒的な反射神経が必要です。
+                                </p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Footer & Tone Start Trigger -->
+                <div class="flex flex-col items-center gap-3">
+                    <p class="text-xs text-slate-400 font-bold flex items-center gap-1.5 animate-pulse">
+                        <i class="fa-solid fa-hand-pointer text-cyan-400"></i> いずれかの難易度をタップするとすぐにスタートします！
+                    </p>
+                    <p class="text-[10px] text-slate-500 flex items-center gap-1.5">
+                        <i class="fa-solid fa-volume-high text-cyan-400"></i> タップすると心地よいBGMと効果音が再生されます
+                    </p>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- 2. GAME PLAY SCREEN                        -->
+            <!-- ========================================== -->
+            <div id="play-screen" class="absolute inset-0 z-10 hidden flex flex-col h-full w-full bg-slate-950">
+                <!-- In-Game HUD (Heads-Up Display) -->
+                <div class="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-30 pointer-events-none">
+                    
+                    <!-- Left Side: Time Progress -->
+                    <div class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 rounded-2xl px-4 py-2 pointer-events-auto backdrop-blur">
+                        <i class="fa-regular fa-clock text-cyan-400 text-base animate-pulse"></i>
+                        <div class="flex flex-col">
+                            <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-0.5">残り時間</span>
+                            <span id="hud-timer" class="text-xl font-black font-mono text-white leading-none">30.0s</span>
+                        </div>
+                    </div>
+
+                    <!-- Center: Combo Counter -->
+                    <div id="combo-badge" class="scale-0 opacity-0 transform transition-all duration-200 bg-gradient-to-r from-pink-500 to-purple-600 border border-pink-400 text-white rounded-2xl px-3.5 py-1 text-center shadow-[0_4px_15px_rgba(236,72,153,0.3)]">
+                        <span id="hud-combo" class="text-base font-black font-mono">0</span>
+                        <span class="text-[9px] font-black tracking-wider uppercase ml-1">Combo!</span>
+                    </div>
+
+                    <!-- Right Side: Live Score & Pause Button -->
+                    <div class="flex items-center gap-2 pointer-events-auto">
+                        <div class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 rounded-2xl px-4 py-2 backdrop-blur">
+                            <i class="fa-solid fa-star text-yellow-400 text-sm"></i>
+                            <div class="flex flex-col">
+                                <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-0.5 font-sans">獲得スコア</span>
+                                <span id="hud-score" class="text-xl font-black font-mono text-white leading-none">0</span>
+                            </div>
+                        </div>
+                        <button onclick="pauseGame()" class="w-10 h-10 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-300 hover:text-white active:scale-95 transition-all">
+                            <i class="fa-solid fa-pause text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Main Game Canvas (Interactive zone) -->
+                <canvas id="game-canvas" class="flex-1 w-full h-full block bg-radial-dark cursor-pointer"></canvas>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- 3. RESULT SCREEN (MODERN & STREAMLINED)    -->
+            <!-- ========================================== -->
+            <div id="result-screen" class="absolute inset-0 z-25 hidden flex flex-col justify-between p-6 sm:p-8 overflow-y-auto bg-gradient-to-b from-slate-950 via-indigo-950/20 to-slate-950">
+                <!-- Result Header -->
+                <div class="text-center mt-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/50 border border-emerald-850/40 text-emerald-400 text-xs font-bold mb-3 tracking-widest uppercase">
+                        <i class="fa-solid fa-square-check"></i> ワークアウト終了
+                    </div>
+                    <h2 class="text-3xl sm:text-4xl font-black text-white tracking-tight">フィットネス記録</h2>
+                </div>
+
+                <!-- Score board cards (Strictly Score and Touches Only) -->
+                <div class="w-full max-w-2xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 my-auto py-4">
+                    <!-- Final Score Card -->
+                    <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col items-center justify-center">
+                        <span class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider mb-1">獲得スコア</span>
+                        <span id="result-score" class="text-4xl md:text-5xl font-black font-mono text-white">0</span>
+                        <span class="text-[10px] text-slate-500 mt-1.5 font-medium">おつかれさまでした！</span>
+                    </div>
+
+                    <!-- Touches / Hits Card -->
+                    <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col items-center justify-center">
+                        <span class="text-[10px] font-bold text-pink-400 uppercase tracking-wider mb-1">総タッチ回数</span>
+                        <span id="result-touches" class="text-4xl md:text-5xl font-black font-mono text-white">0</span>
+                        <span class="text-[10px] text-slate-500 mt-1.5 font-medium">しっかり動けました！</span>
+                    </div>
+
+                    <!-- High Score Card -->
+                    <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col items-center justify-center relative overflow-hidden">
+                        <div id="new-record-badge" class="hidden absolute top-0 right-0 bg-yellow-500 text-slate-950 text-[8px] font-black px-2 py-0.5 rounded-bl-lg uppercase animate-pulse">NEW</div>
+                        <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider mb-1">自己ベスト</span>
+                        <span id="result-highscore" class="text-4xl md:text-5xl font-black font-mono text-white">0</span>
+                        <span class="text-[10px] text-slate-500 mt-1.5 font-medium">これまでの最高記録</span>
+                    </div>
+                </div>
+
+                <!-- Controls Group -->
+                <div class="flex flex-col sm:flex-row gap-3 w-full max-w-md mx-auto">
+                    <button onclick="restartGame()" class="flex-1 py-3.5 px-6 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-extrabold rounded-xl shadow-[0_4px_15px_rgba(6,182,212,0.2)] hover:shadow-[0_4px_25px_rgba(6,182,212,0.4)] active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left"></i> もう一度挑戦
+                    </button>
+                    <button onclick="goToMenu()" class="flex-1 py-3.5 px-6 bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white font-extrabold rounded-xl border border-slate-800 hover:border-slate-700 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-home"></i> メニューに戻る
+                    </button>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- 4. PAUSE MODAL OVERLAY                     -->
+            <!-- ========================================== -->
+            <div id="pause-overlay" class="absolute inset-0 z-30 hidden flex flex-col items-center justify-center bg-slate-950/90 backdrop-blur-md p-6">
+                <div class="text-center max-w-xs w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col items-center">
+                    <div class="w-12 h-12 rounded-2xl bg-cyan-950 border border-cyan-800 flex items-center justify-center text-cyan-400 mb-4 animate-bounce">
+                        <i class="fa-solid fa-pause text-xl"></i>
+                    </div>
+                    <h3 class="text-lg font-black text-white mb-1">トレーニング一時停止中</h3>
+                    <p class="text-xs text-slate-400 mb-6">呼吸を整えて準備ができたら再開しましょう。</p>
+                    
+                    <div class="flex flex-col gap-2 w-full">
+                        <button onclick="resumeGame()" class="w-full py-2.5 px-4 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold rounded-xl transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-play"></i> 再開する
+                        </button>
+                        <button onclick="goToMenu()" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-home"></i> 中断してメニューへ
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div> <!-- END OF SCREEN WRAPPER -->
+    </div> <!-- END OF TABLET SIMULATOR CONTAINER -->
+
+    <script>
+        // Responsive Orientation Control
+        let isLandscape = true;
+        const tabletFrame = document.getElementById('tablet-frame');
+        const rotateText = document.getElementById('rotate-text');
+
+        function toggleOrientation() {
+            isLandscape = !isLandscape;
+            if (isLandscape) {
+                // Horizontal Layout
+                tabletFrame.style.maxWidth = "960px";
+                tabletFrame.style.aspectRatio = "4/3";
+                rotateText.innerText = "画面を回転 (縦向き)";
+            } else {
+                // Vertical Layout
+                tabletFrame.style.maxWidth = "540px";
+                tabletFrame.style.aspectRatio = "3/4";
+                rotateText.innerText = "画面を回転 (横向き)";
+            }
+            // Trigger size re-evaluation for canvas
+            setTimeout(resizeCanvas, 150);
+        }
+
+        // Web Audio / Tone.js Synth Setup
+        let synth, noise;
+        let isAudioInitialized = false;
+
+        function initAudio() {
+            if (isAudioInitialized) return;
+            try {
+                // Highly optimized pleasant FM synth for game sfx
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }
+                }).toDestination();
+                synth.volume.value = -6;
+
+                // Noise effect for pops/hits
+                noise = new Tone.NoiseSynth({
+                    noise: { type: "white" },
+                    envelope: { attack: 0.005, decay: 0.08, sustain: 0 }
+                }).toDestination();
+                noise.volume.value = -12;
+
+                isAudioInitialized = true;
+            } catch (e) {
+                console.warn("Audio Context setup delayed or restricted: ", e);
+            }
+        }
+
+        // Play pleasant chime
+        function playHitSound(comboCount = 0) {
+            if (!isAudioInitialized) initAudio();
+            try {
+                Tone.start();
+                // Play melodic step sound based on combo
+                const baseNote = 261.63; // C4
+                const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // Pentatonic scale
+                const step = steps[Math.min(comboCount, steps.length - 1)];
+                const noteFreq = baseNote * Math.pow(2, step / 12);
+                
+                synth.triggerAttackRelease(noteFreq, "16n");
+                noise.triggerAttack();
+            } catch (e) {}
+        }
+
+        // Play finish/game-over sfx
+        function playGameOverSound() {
+            if (!isAudioInitialized) initAudio();
+            try {
+                Tone.start();
+                const now = Tone.now();
+                synth.triggerAttackRelease("E4", "8n", now);
+                synth.triggerAttackRelease("G4", "8n", now + 0.1);
+                synth.triggerAttackRelease("C5", "4n", now + 0.2);
+            } catch (e) {}
+        }
+
+        // Canvas & Engine Setup
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let selectedMode = 'normal'; // 'easy' | 'normal' | 'hard'
+        let isPlaying = false;
+        let isPaused = false;
+        
+        let currentScore = 0;
+        let totalTouchCount = 0;
+        let currentCombo = 0;
+        let timeLeft = 30.0;
+        let gameTimerId = null;
+        let lastFrameTime = 0;
+        let animationFrameId = null;
+
+        // Custom High-Performance Balls and Particles lists
+        let balls = [];
+        let particles = [];
+        const BALL_COLORS = [
+            { primary: '#06b6d4', glow: 'rgba(6,182,212,0.6)' }, // Neon Cyan
+            { primary: '#ec4899', glow: 'rgba(236,72,153,0.6)' }, // Neon Pink
+            { primary: '#f59e0b', glow: 'rgba(245,158,11,0.6)' },  // Neon Amber
+            { primary: '#a855f7', glow: 'rgba(168,85,247,0.6)' }, // Neon Purple
+            { primary: '#10b981', glow: 'rgba(16,185,129,0.6)' }  // Neon Emerald
+        ];
+
+        // Canvas Responsive Handler
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            if (!container) return;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Interactive Ball Class
+        class Ball {
+            constructor(id) {
+                this.id = id;
+                this.reset();
+            }
+
+            reset() {
+                // Design and sizing based on difficulty
+                this.colorScheme = BALL_COLORS[Math.floor(Math.random() * BALL_COLORS.length)];
+                
+                if (selectedMode === 'easy') {
+                    this.radius = Math.max(70, canvas.width * 0.09); // Huge ball
+                } else if (selectedMode === 'normal') {
+                    this.radius = Math.max(45, canvas.width * 0.058); // Medium ball
+                } else {
+                    this.radius = Math.max(30, canvas.width * 0.038); // Small ball
+                }
+
+                // Initial Safe Coordinates
+                const safetyMargin = this.radius + 20;
+                const minX = safetyMargin;
+                const maxX = canvas.width - safetyMargin;
+                const minY = this.radius + 120; // Room for HUD elements
+                const maxY = canvas.height - safetyMargin;
+
+                this.x = Math.random() * Math.max(1, (maxX - minX)) + minX;
+                this.y = Math.random() * Math.max(1, (maxY - minY)) + minY;
+
+                // Velocities based on difficulty
+                let speedMultiplier = 1;
+                if (selectedMode === 'easy') {
+                    speedMultiplier = Math.random() * 0.6 + 0.4; // Soft float
+                } else if (selectedMode === 'normal') {
+                    speedMultiplier = Math.random() * 2.2 + 1.8; // Standard dynamic float
+                } else {
+                    speedMultiplier = Math.random() * 5.5 + 4.5; // High velocity dash
+                }
+
+                const randomAngle = Math.random() * Math.PI * 2;
+                this.vx = Math.cos(randomAngle) * speedMultiplier;
+                this.vy = Math.sin(randomAngle) * speedMultiplier;
+
+                // Spawning animation control
+                this.spawnScale = 0; // Starts flat
+                this.spawnSpeed = 0.08; // Expansion velocity
+
+                // Auto-vanishing timer settings
+                this.lifeTime = 0;
+                this.isFadingOut = false;
+                this.fadeRate = 0.08;
+                this.alpha = 0;
+
+                // Normal Mode and Hard Mode both vanish if untouched
+                if (selectedMode === 'hard') {
+                    this.maxLifeTime = Math.random() * 30 + 45; // Hard: Very fast (~1s to 1.2s)
+                } else if (selectedMode === 'normal') {
+                    this.maxLifeTime = Math.random() * 60 + 100; // Normal: (~2.5s to 3s)
+                } else {
+                    this.maxLifeTime = 999999; // Easy: Does not auto-vanish
+                }
+            }
+
+            update() {
+                // Birth animation (Grow scale up to 1)
+                if (this.spawnScale < 1) {
+                    this.spawnScale = Math.min(1, this.spawnScale + this.spawnSpeed);
+                }
+
+                // Smooth fade-in
+                if (!this.isFadingOut && this.alpha < 1) {
+                    this.alpha = Math.min(1, this.alpha + this.fadeRate);
+                }
+
+                // Physics movement update
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Boundary physics constraints (Screen edges)
+                const minBoundY = 110; // Safe height boundary for HUD
+                const maxBoundY = canvas.height - this.radius - 15;
+                const minBoundX = this.radius + 15;
+                const maxBoundX = canvas.width - this.radius - 15;
+
+                if (this.x < minBoundX) { this.x = minBoundX; this.vx = -this.vx; }
+                else if (this.x > maxBoundX) { this.x = maxBoundX; this.vx = -this.vx; }
+
+                if (this.y < minBoundY) { this.y = minBoundY; this.vy = -this.vy; }
+                else if (this.y > maxBoundY) { this.y = maxBoundY; this.vy = -this.vy; }
+
+                // Life timer update for Normal and Hard modes (Trigger Auto-Vanish)
+                if (selectedMode === 'hard' || selectedMode === 'normal') {
+                    this.lifeTime++;
+                    if (this.lifeTime >= this.maxLifeTime && !this.isFadingOut) {
+                        this.isFadingOut = true;
+                    }
+
+                    if (this.isFadingOut) {
+                        this.alpha -= this.fadeRate;
+                        if (this.alpha <= 0) {
+                            this.reset();
+                        }
+                    }
+                }
+            }
+
+            draw() {
+                const currentRadius = this.radius * this.spawnScale;
+                if (currentRadius <= 0) return;
+
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+
+                // Sleek Outer Glow Effect
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = this.colorScheme.primary;
+
+                // Outer Glowing Ring
+                ctx.strokeStyle = this.colorScheme.primary;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, currentRadius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Semi-transparent center fill
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = this.colorScheme.primary + "1a"; // Low opacity fill
+                ctx.fill();
+
+                // Dynamic Tech Accent Ring
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, currentRadius * 0.75, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Sparkling core point
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, currentRadius * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // High precision collision evaluation
+            checkHit(tx, ty) {
+                if (this.isFadingOut) return false;
+                const dist = Math.hypot(tx - this.x, ty - this.y);
+                return dist <= this.radius + 15; // Soft target buffer for fluid tablet taps
+            }
+        }
+
+        // Sleek Explosion Particle Class
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                
+                // Exploding velocity vectors
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 5 + 3;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                
+                this.radius = Math.random() * 3.5 + 1.5;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.03 + 0.015;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.08; // Light Gravity feel
+                this.alpha -= this.decay;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function createExplosion(x, y, color) {
+            const count = 18;
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // Handle Select Difficulty
+        function selectDifficulty(mode, autoStart = true) {
+            selectedMode = mode;
+            
+            // Visual Update to Cards
+            const modes = ['easy', 'normal', 'hard'];
+            modes.forEach(m => {
+                const btn = document.getElementById(`btn-${m}`);
+                if (m === mode) {
+                    btn.classList.add('border-cyan-500', 'bg-cyan-950/20');
+                    btn.classList.remove('border-emerald-500/20', 'border-indigo-500/20', 'border-pink-500/20', 'bg-slate-900/50');
+                } else {
+                    btn.classList.remove('border-cyan-500', 'bg-cyan-950/20');
+                    // Reset to appropriate defaults
+                    const color = m === 'easy' ? 'emerald' : m === 'normal' ? 'indigo' : 'pink';
+                    btn.classList.add(`border-${color}-500/20`, 'bg-slate-900/50');
+                }
+            });
+
+            // Initialize Tone Audio context on touch
+            initAudio();
+
+            // 即時ゲームスタート
+            if (autoStart) {
+                startGame();
+            }
+        }
+
+        // Apply starting config on load without triggering autoplay
+        selectDifficulty('normal', false);
+
+        // Game Start Flow
+        function startGame() {
+            initAudio();
+            
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('play-screen').classList.remove('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('pause-overlay').classList.add('hidden');
+
+            // Ensure the canvas is correctly sized after revealing the screen to prevent zero-size initialization
+            resizeCanvas();
+
+            // Reset scores & state
+            currentScore = 0;
+            totalTouchCount = 0;
+            currentCombo = 0;
+            timeLeft = 30.0;
+            isPlaying = true;
+            isPaused = false;
+
+            // Instantly sync HUD UI
+            document.getElementById('hud-score').innerText = currentScore;
+            document.getElementById('hud-timer').innerText = timeLeft.toFixed(1) + "s";
+            updateComboBadge();
+
+            // Populate Balls dynamically based on chosen mode
+            balls = [];
+            particles = [];
+            const ballCount = selectedMode === 'easy' ? 4 : selectedMode === 'normal' ? 6 : 8;
+            for (let i = 0; i < ballCount; i++) {
+                balls.push(new Ball(i));
+            }
+
+            // Start Tick Down Timer
+            if (gameTimerId) clearInterval(gameTimerId);
+            gameTimerId = setInterval(() => {
+                if (!isPaused) {
+                    timeLeft -= 0.1;
+                    if (timeLeft <= 0) {
+                        timeLeft = 0;
+                        endGameplaySession();
+                    }
+                    document.getElementById('hud-timer').innerText = Math.max(0, timeLeft).toFixed(1) + "s";
+                }
+            }, 100);
+
+            // Launch Animation Frame Loop
+            lastFrameTime = performance.now();
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // Core Game Engine Loop
+        function gameLoop(timestamp) {
+            if (!isPlaying) return;
+
+            if (!isPaused) {
+                // Wipe screen with smooth fade-trail
+                ctx.fillStyle = 'rgba(11, 15, 26, 0.25)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Technical Background Grid lines
+                drawGrid();
+
+                // Render & Update Balls
+                balls.forEach(ball => {
+                    ball.update();
+                    ball.draw();
+                });
+
+                // Render & Update Particles
+                particles = particles.filter(p => p.alpha > 0);
+                particles.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+            }
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // Aesthetic background grid
+        function drawGrid() {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.04)';
+            ctx.lineWidth = 1;
+            const size = 60;
+            
+            for (let x = 0; x < canvas.width; x += size) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += size) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Advanced Multi-Touch / Mouse Actions Handler
+        function handleInteractiveTouch(clientX, clientY) {
+            if (!isPlaying || isPaused) return;
+
+            // Transform viewport coords to exact canvas bounds
+            const rect = canvas.getBoundingClientRect();
+            const tapX = clientX - rect.left;
+            const tapY = clientY - rect.top;
+
+            let hitRegistered = false;
+
+            for (let i = balls.length - 1; i >= 0; i--) {
+                const ball = balls[i];
+                if (ball.checkHit(tapX, tapY)) {
+                    hitRegistered = true;
+                    totalTouchCount++;
+                    currentCombo++;
+
+                    // Visual explosion pop
+                    createExplosion(ball.x, ball.y, ball.colorScheme.primary);
+
+                    // Dynamic melodic pitch sound feedback
+                    playHitSound(currentCombo);
+
+                    // Add to live score (Base score scaled with difficulty + combo multipliers)
+                    let basePoints = selectedMode === 'easy' ? 10 : selectedMode === 'normal' ? 20 : 40;
+                    const bonusPoints = Math.floor(currentCombo / 3) * 5;
+                    currentScore += (basePoints + bonusPoints);
+                    document.getElementById('hud-score').innerText = currentScore;
+
+                    // Trigger Ball Respawn/Warp
+                    ball.reset();
+                    break; // Handle single target hit per touch/click
+                }
+            }
+
+            if (hitRegistered) {
+                updateComboBadge();
+            } else {
+                // Break current streak combo on empty miss tap
+                currentCombo = 0;
+                updateComboBadge();
+            }
+        }
+
+        // Visual feedback sync for combos
+        function updateComboBadge() {
+            const badge = document.getElementById('combo-badge');
+            const comboText = document.getElementById('hud-combo');
+            if (currentCombo >= 3) {
+                comboText.innerText = currentCombo;
+                badge.classList.remove('scale-0', 'opacity-0');
+                badge.classList.add('scale-100', 'opacity-100');
+            } else {
+                badge.classList.remove('scale-100', 'opacity-100');
+                badge.classList.add('scale-0', 'opacity-0');
+            }
+        }
+
+        // Tap Event Listeners (Universal Pointer Support)
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handleInteractiveTouch(e.clientX, e.clientY);
+        });
+
+        // Touch listener for reliable multi-finger support
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            for (let i = 0; i < e.targetTouches.length; i++) {
+                const touch = e.targetTouches[i];
+                handleInteractiveTouch(touch.clientX, touch.clientY);
+            }
+        }, { passive: false });
+
+        // Pause Actions
+        function pauseGame() {
+            if (!isPlaying) return;
+            isPaused = true;
+            document.getElementById('pause-overlay').classList.remove('hidden');
+        }
+
+        // Resume Actions
+        function resumeGame() {
+            isPaused = false;
+            document.getElementById('pause-overlay').classList.add('hidden');
+        }
+
+        // Workout Finished Actions (Fully Cleaned & Stripped of Text Blobs)
+        function endGameplaySession() {
+            isPlaying = false;
+            clearInterval(gameTimerId);
+            cancelAnimationFrame(animationFrameId);
+
+            playGameOverSound();
+
+            // Display Results view
+            document.getElementById('play-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+
+            // Set final scores cleanly
+            document.getElementById('result-score').innerText = currentScore;
+            document.getElementById('result-touches').innerText = totalTouchCount;
+
+            // Read & Set LocalStorage High Scores
+            const key = `neon_fitness_highscore_${selectedMode}`;
+            const previousBest = parseInt(localStorage.getItem(key)) || 0;
+
+            if (currentScore > previousBest) {
+                localStorage.setItem(key, currentScore);
+                document.getElementById('result-highscore').innerText = currentScore;
+                document.getElementById('new-record-badge').classList.remove('hidden');
+            } else {
+                document.getElementById('result-highscore').innerText = previousBest;
+                document.getElementById('new-record-badge').classList.add('hidden');
+            }
+        }
+
+        // Controls Navigation Flows
+        function restartGame() {
+            startGame();
+        }
+
+        function goToMenu() {
+            isPlaying = false;
+            isPaused = false;
+            clearInterval(gameTimerId);
+            cancelAnimationFrame(animationFrameId);
+
+            document.getElementById('menu-screen').classList.remove('hidden');
+            document.getElementById('play-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('pause-overlay').classList.add('hidden');
+        }
+
+        // Safeguard audio trigger
+        window.addEventListener('click', () => {
+            initAudio();
+        }, { once: true });
+    </script>
+</body>
+</html>
